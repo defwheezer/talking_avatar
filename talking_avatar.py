@@ -101,7 +101,7 @@ quotes_arr = []
 
 # make wav file array
 phil_wav_arr = []
-phil_qoute_count = 212 # number of qoutes in file
+phil_qoute_count = 5 # number of quotes in file
 
 i=1
 while i <= phil_qoute_count:
@@ -943,4 +943,5 @@ except KeyboardInterrupt:  # Ctrl+C pressed
 	print("User involked 'ctr c' interupt stopped program")
 	PIR.close()   # Clean up GPIO pins
 	button.close()
+
 	LED.close()
