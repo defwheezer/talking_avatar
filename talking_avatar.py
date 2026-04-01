@@ -149,36 +149,9 @@ def load_smoke_images(smoke_images):
 		loaded_smoke_images.append(pygame.image.load(smoke_images[i]))
 	return loaded_smoke_images
 
-
-fade_shape1 = file_path_images + "smoke0_0.jpg"
-fade_shape2 = file_path_images + "smoke0_1.jpg"
-fade_shape3 = file_path_images + "smoke0_2.jpg"
-fade_shape4 = file_path_images + "smoke0_3.jpg"
-
-# image ref for mouth shape
-mouth_shape1= file_path_images + "mouth0_eyes_closed.jpg"
-mouth_shape2= file_path_images + "mouth0.jpg"
-
-# speaking face
-mouth_shape3 = file_path_images + "mouth0.jpg"
-mouth_shape3b = file_path_images + "mouth0_eyes_closed.jpg"
-mouth_shape4 = file_path_images + "mouth1.jpg"
-mouth_shape5 = file_path_images + "mouth2.jpg"
-mouth_shape6 = file_path_images + "mouth3.jpg"
-mouth_shape7 = file_path_images + "mouth4.jpg"
-mouth_shape8 = file_path_images + "mouth5.jpg"
-
-mouth_shape9= file_path_images + "mouth_closed1.jpg"
-mouth_shape10 = file_path_images + "mouth_closed2.jpg"
-mouth_shape11 = file_path_images + "mouth_closed3.jpg"
-mouth_shape12 = file_path_images + "mouth_closed4.jpg"
-mouth_shape13 = file_path_images + "mouth_closed5.jpg"
-mouth_shape14 = file_path_images + "mouth_closed6.jpg"
-mouth_shape15 = file_path_images + "mouth_closed7.jpg"
-mouth_shape16 = file_path_images + "mouth_closed8.jpg"
-mouth_shape17 = file_path_images + "mouth_closed9.jpg"
-mouth_shape18 = file_path_images + "mouth_closed10.jpg"
-print("Retrieved image files")
+# NOTE: mouth0_eyes_closed.jpg is shared between resting (mouth1) and talking blink (mouth3b)
+# NOTE: mouth0.jpg appears twice in talking group (mouth2, mouth3)
+# NOTE: mouth2 is loaded but never referenced in any logic
 
 black_out = pygame.image.load(black_out_shape)
 
@@ -193,6 +166,9 @@ def load_fade_images(fade_images):
 	for i in range(len(fade_images)):
 		loaded_fade_images.append(pygame.image.load(fade_images[i]))
 	return loaded_fade_images
+
+def load_images(filenames, filepath=file_path_images):
+	return [pygame.image.load(filepath + f) for f in filenames]
 def blit_fade_images(destination,fade_image_surfaces,screen,reverse=False):
 	head_x,head_y = destination
 	sleeptime = 200
@@ -208,39 +184,31 @@ def blit_fade_images(destination,fade_image_surfaces,screen,reverse=False):
 			pygame.time.delay(sleeptime)
 
 
+# FACE IMAGE FILES
+resting_eyes_closed_filenames = ["mouth0_eyes_closed.jpg"]
+talking_mouth_filenames = [
+	"mouth0.jpg",              # mouth2 - unused in logic
+	"mouth0.jpg",              # mouth3 - talking, vol == 0
+	"mouth0_eyes_closed.jpg",  # mouth3b - talking blink
+	"mouth1.jpg",              # mouth4 - vol 1
+	"mouth2.jpg",              # mouth5 - vol 2
+	"mouth3.jpg",              # mouth6 - vol 3
+	"mouth4.jpg",              # mouth7 - vol 4
+	"mouth5.jpg",              # mouth8 - vol >= 5
+]
+resting_mouth_filenames = ["mouth_closed" + str(i) + ".jpg" for i in range(1, 11)]
+print("Retrieved image files")
+# init resting face, eyes closed
+mouth1 = load_images(resting_eyes_closed_filenames)[0]
 
+# init talking face
 
-# resting face, eyes closed
-mouth1 = pygame.image.load(mouth_shape1)
+talking_mouths = load_images(talking_mouth_filenames)
+mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
 
-# talking face
-mouth2 = pygame.image.load(mouth_shape2)
-mouth3 = pygame.image.load(mouth_shape3)
-mouth3b = pygame.image.load(mouth_shape3b)
-mouth4 = pygame.image.load(mouth_shape4)
-mouth5 = pygame.image.load(mouth_shape5)
-mouth6 = pygame.image.load(mouth_shape6)
-mouth7 = pygame.image.load(mouth_shape7)
-mouth8 = pygame.image.load(mouth_shape8)
+# init resting face
 
-# resting face
-mouth9 = pygame.image.load(mouth_shape9)
-mouth10 = pygame.image.load(mouth_shape10)
-mouth11 = pygame.image.load(mouth_shape11)
-mouth12 = pygame.image.load(mouth_shape12)
-mouth13 = pygame.image.load(mouth_shape13)
-mouth14 = pygame.image.load(mouth_shape14)
-mouth15 = pygame.image.load(mouth_shape15)
-mouth16 = pygame.image.load(mouth_shape16)
-mouth17 = pygame.image.load(mouth_shape17)
-mouth18 = pygame.image.load(mouth_shape18)
-# def build_mouth_arr(mouth_surface_list):
-# 	mouth_arr = []
-# 	for i in range(len(mouth_surface_list)):
-# 		mouth_arr.append(mouth_surface_list[i])
-# 	return mouth_arr
-
-mouth_arr = [mouth9,mouth10,mouth11,mouth12,mouth13,mouth14,mouth15,mouth16,mouth17,mouth18]
+mouth_arr = load_images(resting_mouth_filenames)
 
 def on_button_pressed():
 	print("Button pressed!")
@@ -357,7 +325,7 @@ def process_wav(src_file):
 	sound.export(output_file, format="wav")
 	return output_file
 
-def playTime():
+def playTime(talking_mouths):
 	date = datetime.now()
 	# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
 	# Pi uses %-I / %-M (Linux removes leading zero). Windows uses %#I / %#M.
@@ -402,10 +370,10 @@ def playTime():
 	#play wav file
 	filename = apply_sox(filename)
 	fileToPlay = process_wav(filename)
-	speak_wav(fileToPlay)
+	speak_wav(fileToPlay, talking_mouths)
 	
-def speak_wav(toSpeak):
-	
+def speak_wav(toSpeak, talking_mouths):
+	mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
 	filename=toSpeak #wav file
 	
 	# trim to get file number
@@ -623,7 +591,6 @@ nightMode=False
 midnightMode=False
 time_text = hour + ":" + minute_full
 time_width, time_height = font.size(time_text)
-playTime() # on startup
 
 # for testing prposes, set this to true (normally set using 'on_motion_detected' with PIR motion sensor)
 
@@ -634,9 +601,10 @@ try:
 	smoke_images = load_smoke_images(smoke_images)
 	fade_images = get_fade_shapes(4)
 	fade_images = load_fade_images(fade_images)
+	playTime(talking_mouths) # on startup
 	### TEST RENDERS HERE ###
 	# close_curtain(smoke_images)
-	open_curtain(smoke_images,fade_images)
+	# open_curtain(smoke_images,fade_images)
 	while(True):
 		# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
 		# PIR.when_motion = on_motion_detected
@@ -681,7 +649,7 @@ try:
 			if not midnightMode:
 				curtain_closed = open_curtain(smoke_images,fade_images)
 				pygame.time.delay(2000)
-				playTime()
+				playTime(talking_mouths)
 				pygame.time.delay(1000)
 				curtain_closed = close_curtain(smoke_images,fade_images)
 			old_hour = now_hour
@@ -712,15 +680,15 @@ try:
 						print("PIR_total_time <= 1, curtain_closed, Not midnightMode")
 						randnum = random.randint(0,len(phil_wav_arr)-1)
 						file_path_randSensei = phil_wav_arr[randnum]		
-						speak_wav(file_path_randSensei)
-						speak_wav(silence_1sec)
+						speak_wav(file_path_randSensei, talking_mouths)
+						speak_wav(silence_1sec, talking_mouths)
 						#current time
 					if now_hour != old_hour:
 						print("******************new hour********************")
 						old_hour = now_hour
 						if not midnightMode:
-							playTime()
-							speak_wav(silence_1sec)
+							playTime(talking_mouths)
+							speak_wav(silence_1sec, talking_mouths)
 				else:
 					print("PIR_total_time <= 1, curtain_closed is False, midnightMode = ",midnightMode)
 					curtain_open_time = int(time.time())
@@ -730,8 +698,8 @@ try:
 							print("******************new hour********************")
 							if not midnightMode:
 								print("Not midnightMode")
-								playTime()
-								speak_wav(silence_1sec)
+								playTime(talking_mouths)
+								speak_wav(silence_1sec, talking_mouths)
 								# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
 								# file_path_weather is never defined in this script - stubbed out to prevent crash
 								# speak_wav(file_path_weather)
@@ -739,8 +707,8 @@ try:
 						else:
 							randnum = random.randint(0,len(phil_wav_arr)-1)
 							file_path_randSensei = phil_wav_arr[randnum]		
-							speak_wav(file_path_randSensei)
-							speak_wav(silence_1sec)
+							speak_wav(file_path_randSensei, talking_mouths)
+							speak_wav(silence_1sec, talking_mouths)
 					
 			if(PIR_total_time > 1 and PIR_total_time < 600):
 				if DetectedMotion or curtain_time < 30:
