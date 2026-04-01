@@ -1,40 +1,30 @@
-# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-# Must be before 'import sox' — sox checks for the binary at import time
-import os
-os.environ["PATH"] += os.pathsep + r"C:\Program Files (x86)\sox-14-4-2"
-# END PATCH
+#----------------------------------------------------------------------
+# IMPORTS
+#----------------------------------------------------------------------
 
 # To supress all the ALSA messages, import souddevice first
 import sounddevice as sd
 import soundfile as sf
 
 # GPIO Raspi 5
-# from gpiozero import Device, LED, MotionSensor, Button
-#from gpiozero.pins.lgpio import LGPIOFactory
+from gpiozero import Device, LED, MotionSensor, Button
+from gpiozero.pins.lgpio import LGPIOFactory
 
-# Importing the pygame module
 import pygame
 from pygame.locals import *
-
 import pyaudio
-
-#imports for real-time volume measure
 import sox
-
 from os import path
 from pydub import AudioSegment, effects
-
 import wave
 import numpy as np
 import time
 from time import strftime
 from datetime import datetime
-
 from piper.voice import PiperVoice
-
 import sys, math
 import random
-from typing import Tuple
+
 # Set lgpio backend for Raspberry Pi 5
 # Device.pin_factory = LGPIOFactory()
 # led = LED(22)
@@ -44,12 +34,17 @@ from typing import Tuple
 # piper command line test:
 #echo "Text you want to speak" | piper --model /home/pi/pygame/lib/python3.11/site-packages/piper/en_US-hfc_male-medium.onnx --output_file output.wav
 
-# piper ttts setup
-# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-# Original Pi paths commented out below. To restore, remove the Windows block and uncomment these.
-# voicedir = "/home/pi/pygame/lib/python3.11/site-packages/piper/" #Where onnx model files are stored on pi5
-# model = voicedir+"en_US-hfc_male-medium.onnx"
-# voice = PiperVoice.load(model)
+#----------------------------------------------------------------------
+# PIPER TTS SETUP
+#----------------------------------------------------------------------
+
+
+voicedir = "/home/pi/pygame/lib/python3.11/site-packages/piper/" #Where onnx model files are stored on pi5
+model = voicedir+"en_US-hfc_male-medium.onnx"
+print("voice loading")
+voice = PiperVoice.load(model)
+print ("voice loaded")
+
 
 #---------------UNUSED VARIABLES---------------------------------------------------------------
 # PIR_current_time = int(time.time())
@@ -63,101 +58,66 @@ from typing import Tuple
 # intOldSec = 61 #make diff from any first reading
 #---------------------------------------------------------------------------------------------
 
-voicedir = "voice_model/"
-model = voicedir + "en_US-hfc_male-medium.onnx"
-config = voicedir + "voice_config.json"
-# END PATCH
-# load voice model and voice for tts
-print ("voice loading...")
-voice = PiperVoice.load(model, config_path=config)
-print ("voice loaded")
 
 
-PIRmotion = False
-
-
-PIR_start_time = int(time.time())
-PIR_total_time=0
-#print("PIR_current_time: ",PIR_current_time, ", PIR_start_time: ",PIR_start_time)
-
+#----------------------------------------------------------------------
+# DISPLAY & SCREEN CONSTANTS
+#----------------------------------------------------------------------
 HEIGHT = 1000 # screen HEIGHT (width if screen rotated!)
-WIDTH = 900 #screen WIDTH (height if screen rotated!)
+WIDTH = 900   # screen WIDTH (height if screen rotated!)
 
-# Define colors
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 RED = (255, 0, 0)
 philosophy_text = "this is test philosophy_text text!"
-# Initiate pygame
+
 pygame.init()
-pygame.font.init() # Initialize the font module
-#
+pygame.font.init()
 
 font = pygame.font.SysFont('Arial', 30, italic=True)
 font2 = pygame.font.SysFont('Arial', 60, bold=True)
 text_box_rect = pygame.Rect(50, 860, 700, 200)
 
-
-
-
-# Create a display surface object
-screen = pygame.display.set_mode((WIDTH, HEIGHT),pygame.FULLSCREEN)
+screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.FULLSCREEN)
 #screen = pygame.display.set_mode((WIDTH, HEIGHT))
-
-# Hide the mouse cursor initially
 pygame.mouse.set_visible(False)
 
-# Creating a new clock object to
 clock = pygame.time.Clock()
-
-# set framerate
 clock.tick(60)
 
-# set the position of the head on the screen
-head_x = 0
-head_y = 0
+#----------------------------------------------------------------------
+# FILE PATHS
+#----------------------------------------------------------------------
 
-# wave file to speak
-# use full path if outside this folder
+file_path_prog = "/home/pi/pygame/talking_avatar/"
+file_path_images = "/home/pi/pygame/talking_avatar/images/"
+file_path_sounds = "/home/pi/pygame/talking_avatar/sounds/"
 
-# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-# file_path_prog = "/home/pi/pygame/talking_avatar/"
-# file_path_images = "/home/pi/pygame/talking_avatar/images/"
-# file_path_sounds = "/home/pi/pygame/talking_avatar/sounds/"
-file_path_prog = ""
-file_path_images = "images/"
-file_path_sounds = "sounds/"
-# END PATCH
 
-#philosophy quotes
-quotes_arr = []
+#----------------------------------------------------------------------
+# PIR / MOTION GLOBALS
+#----------------------------------------------------------------------
 
-# make wav file array
-phil_wav_arr = []
-phil_qoute_count = 5 # number of quotes in file
+PIRmotion = False
+PIR_start_time = int(time.time())
+PIR_total_time = 0
 
-i=1
-while i <= phil_qoute_count:
-	file_path_phil = file_path_sounds + "philosophy_quotes/philosophy_"+str(i)+".wav"
-	phil_wav_arr.append(file_path_phil)
-	i=i+1	
-print("Total philosophy wav file in array: ",len(phil_wav_arr))
-
-# array to hold the text for each qoute
-phil_text_arr = []
-
-silence_1sec = file_path_sounds + "silence_1sec.wav"
-silence_2sec = file_path_sounds + "silence_2sec.wav"
-
-print("Get image files...")
-black_out_shape = file_path_images + "black_out.jpg"
-
-def get_smoke_shapes(smoke_shape_count,filepath_images=file_path_images):
+# ----------------------------------------------------------------------
+# IMAGE UTILITIES
+#----------------------------------------------------------------------
+def get_smoke_shapes(smoke_shape_count, filepath_images=file_path_images):
 	smoke_images = []
 	for i in range(smoke_shape_count):
 		smoke_shape = filepath_images + "smoke" + str(i) + ".jpg"
 		smoke_images.append(smoke_shape)
 	return smoke_images
+
+def get_fade_shapes(fade_shape_count, filepath_images=file_path_images):
+	fade_images = []
+	for i in range(fade_shape_count):
+		fade_shape = filepath_images + "smoke0_" + str(i) + ".jpg"
+		fade_images.append(fade_shape)
+	return fade_images
 
 def load_smoke_images(smoke_images):
 	loaded_smoke_images = []
@@ -165,18 +125,6 @@ def load_smoke_images(smoke_images):
 		loaded_smoke_images.append(pygame.image.load(smoke_images[i]))
 	return loaded_smoke_images
 
-# NOTE: mouth0_eyes_closed.jpg is shared between resting (mouth1) and talking blink (mouth3b)
-# NOTE: mouth0.jpg appears twice in talking group (mouth2, mouth3)
-# NOTE: mouth2 is loaded but never referenced in any logic
-
-black_out = pygame.image.load(black_out_shape)
-
-def get_fade_shapes(fade_shape_count,filepath_images=file_path_images):
-	fade_images = []
-	for i in range(fade_shape_count):
-		fade_shape = filepath_images + "smoke0_" + str(i) + ".jpg"
-		fade_images.append(fade_shape)
-	return fade_images
 def load_fade_images(fade_images):
 	loaded_fade_images = []
 	for i in range(len(fade_images)):
@@ -185,74 +133,235 @@ def load_fade_images(fade_images):
 
 def load_images(filenames, filepath=file_path_images):
 	return [pygame.image.load(filepath + f) for f in filenames]
-def blit_fade_images(destination,fade_image_surfaces,screen,reverse=False):
-	head_x,head_y = destination
+
+def blit_smoke(destination, smoke_imageset, screen, reverse=True):
+	head_x, head_y = destination
+	sleeptime = 200
+	if reverse:
+		for i in reversed(smoke_imageset):
+			screen.blit(i, (head_x, head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
+	else:
+		for i in smoke_imageset:
+			screen.blit(i, (head_x, head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
+
+def blit_fade_images(destination, fade_image_surfaces, screen, reverse=False):
+	head_x, head_y = destination
 	sleeptime = 200
 	if reverse:
 		for i in reversed(fade_image_surfaces):
-			screen.blit(i,(head_x,head_y))
+			screen.blit(i, (head_x, head_y))
 			pygame.display.update()
 			pygame.time.delay(sleeptime)
 	else:
 		for i in fade_image_surfaces:
-			screen.blit(i,(head_x,head_y))
+			screen.blit(i, (head_x, head_y))
 			pygame.display.update()
 			pygame.time.delay(sleeptime)
 
+#---------------------------------------------------------------------
+# AUDIO UTILITIES
+# -------------------------------------------------------------------
+def apply_sox(filename):
+	print("Start sox on file: ", filename)
+	output_filepath = "temp/time_effects.wav"
+	print("Input file: ", filename, ", output file: ", output_filepath)
+	tfm = sox.Transformer()
+	print("sox.Transformer made")
+	semitones_to_shift = -3
+	tfm.pitch(semitones_to_shift)
+	#tfm.flanger()
+	tfm.bass(gain_db=20)
+	#tfm.echo(gain_in = 0.8, gain_out = 0.4, n_echos = 1,delays = [60],decays = [0.4])
+	#tfm.reverb(room_scale=60)
+	#tfm.chorus(n_voices=6)
+	# default reverb(reverberance: float = 50, high_freq_damping: float = 50, room_scale: float = 100, stereo_depth: float = 100, pre_delay: float = 0, wet_gain: float = 0, wet_only: bool = False)
+	tfm.build(filename, output_filepath)
+	print(f"Reverbed audio saved to {output_filepath}")
+	return output_filepath
 
-# FACE IMAGE FILES
-resting_eyes_closed_filenames = ["mouth0_eyes_closed.jpg"]
-talking_mouth_filenames = [
-	"mouth0.jpg",              # mouth2 - unused in logic
-	"mouth0.jpg",              # mouth3 - talking, vol == 0
-	"mouth0_eyes_closed.jpg",  # mouth3b - talking blink
-	"mouth1.jpg",              # mouth4 - vol 1
-	"mouth2.jpg",              # mouth5 - vol 2
-	"mouth3.jpg",              # mouth6 - vol 3
-	"mouth4.jpg",              # mouth7 - vol 4
-	"mouth5.jpg",              # mouth8 - vol >= 5
-]
-resting_mouth_filenames = ["mouth_closed" + str(i) + ".jpg" for i in range(1, 11)]
-print("Retrieved image files")
-# init resting face, eyes closed
-mouth1 = load_images(resting_eyes_closed_filenames)[0]
+def process_wav(src_file):
+	# pydub effects - normalize wav
+	output_file = "temp/time_normalized.wav"
+	sound = AudioSegment.from_wav(src_file)
+	sound = effects.normalize(sound)
+	sound.export(output_file, format="wav")
+	return output_file
 
-# init talking face
+# ------------------------------------------------------------------
+# SPEECH / TTS
+# -------------------------------------------------------------------
+def speak_wav(toSpeak, talking_mouths):
+	mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
+	filename = toSpeak
 
-talking_mouths = load_images(talking_mouth_filenames)
-mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
+	# trim to get file number for philosophy quotes
+	if filename.count("philosophy") == 1:
+		nameWithNumber = filename.strip(".wav")
+		print("nameWithNumber: ", nameWithNumber)
+		nameNumber_arr = nameWithNumber.split("_")
+		wavNumber = nameNumber_arr[1]
+		print("wavNumber: ", wavNumber)
+		philosophy_text = phil_text_arr[int(wavNumber) - 1]
+	else:
+		philosophy_text = ""
 
-# init resting face
+	# vol -> mouth surface lookup. Falls back to mouth8 for vol >= 5
+	vol_to_mouth = {0: mouth3, 1: mouth4, 2: mouth5, 3: mouth6, 4: mouth7}
 
-mouth_arr = load_images(resting_mouth_filenames)
+	CHUNK = 1536   # Number of frames per buffer
+	#CHUNK = 512   # Number of frames per buffer, higher number = longer latency - use this one for windows
+	#CHUNK = 1024  # Number of frames per buffer
+	try:
+		print("Try to open: ", filename)
+		wf = wave.open(filename, 'rb')
 
-def on_button_pressed():
-	print("Button pressed!")
-	global PIR_start_time,motion
-	#restart motion timer to replay <=1 section
-	PIR_start_time = int(time.time())
-	motion = True
-	
-def on_motion_detected():
-	global PIRmotion
-	PIRmotion = True
-	print("Motion detected!")
-	led.on()
+		print("Initialize PyAudio...")
+		p = pyaudio.PyAudio()
 
-def on_no_motion_detected():
-	global PIRmotion
-	print("Motion stopped.")
-	PIRmotion = False
-	led.off()
+		print("Open a streaming play back...")
+		stream = p.open(format=p.get_format_from_width(wf.getsampwidth()),
+						channels=wf.getnchannels(),
+						rate=wf.getframerate(),
+						output=True)
 
+		print(f"Playing '{filename}' and monitoring levels...")
+
+		data = wf.readframes(CHUNK)
+		while data:
+			stream.write(data)
+
+			# Convert byte data to numpy array and calculate amplitude
+			audio_data = np.frombuffer(data, dtype=np.int16) # assuming 16-bit WAV
+			level = np.mean(np.abs(audio_data))
+			# rms = np.sqrt(np.mean(audio_data**2))
+
+			data = wf.readframes(CHUNK)
+			sound_vol = int(level / 1000)
+			blink = random.randrange(0, 20) == 10
+
+			if sound_vol == 0 and blink:
+				image = mouth3b
+			else:
+				image = vol_to_mouth.get(sound_vol, mouth8)
+
+			screen.blit(image, (head_x, head_y))
+			drawText(screen, philosophy_text, WHITE, text_box_rect, font)
+			pygame.display.update()
+
+		stream.stop_stream()
+		stream.close()
+
+		screen.blit(mouth3, (head_x, head_y))
+		drawText(screen, philosophy_text, WHITE, text_box_rect, font)
+		pygame.display.update()
+		pygame.time.wait(3000)
+		drawText(screen, philosophy_text, BLACK, text_box_rect, font)
+		pygame.display.update()
+		p.terminate()
+		wf.close()
+		print("Finished playback.")
+	except:
+		print("error playing wav file")
+
+def playTime(talking_mouths):
+	date = datetime.now()
+	hour = date.strftime("%-I")
+	minute = date.strftime("%-M")
+	full_datetime = date.strftime("%d/%m/%y at %-H:%M%p")
+
+	am_pm = date.strftime("%p")
+	day = date.strftime("%d")    # Results in '23'
+	month = date.strftime("%B")  # Results in 'October'
+	year = date.strftime("%y")
+
+	#if zero then skip, else if leading zero (01,02, etc) change '0' to 'oh':
+	if int(minute) == 0:
+		minute = " "
+	elif int(minute) < 10:
+		minute = " oh " + str(minute)
+	speakTime = "Today is " + month + " " + day + ". " + year + ". The current time is " + hour + " " + minute + " " + am_pm
+	print("speakTime text: ", speakTime)
+	try:
+		filename = "temp/current_time.wav"
+		print("file name made: ", filename)
+		wav_file = wave.open(filename, 'w')
+		wav_file.setnchannels(1)
+		wav_file.setframerate(22050)
+		wav_file.setsampwidth(2)
+		print("wav_file opened")
+	except:
+		print("Something went wrong making wave file: ", filename)
+	try:
+		audio = voice.synthesize_wav(speakTime, wav_file)
+		print("audio file synthesized")
+		wav_file.close()
+		print(f"Audio saved to {filename}")
+	except:
+		print("Something went wrong synthesizing: ", speakTime)
+		wav_file.close()
+	filename = apply_sox(filename)
+	fileToPlay = process_wav(filename)
+	speak_wav(fileToPlay, talking_mouths)
+
+# -------------------------------------------------------------------
+# CURTAIN / ANIMATION
+# -------------------------------------------------------------------
+def handle_curtain_close(smoke_images, fade_images):
+	if midnightMode:
+		screen.blit(black_out, (head_x, head_y))
+		pygame.display.update()
+	else:
+		return close_curtain(smoke_images, fade_images)
+
+def close_curtain(smoke_image_surfaces, fade_surfaces):
+	print("close curtains!")
+	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
+		pygame.mixer.music.load('sounds/monks_chanting.mp3')
+		pygame.mixer.music.play(0)
+		pygame.mixer.music.play() # play once
+		print("play music")
+	sleeptime = 200
+	destination = (head_x, head_y)
+	blit_smoke(destination, smoke_image_surfaces, screen)
+	blit_fade_images(destination, fade_surfaces, screen, reverse=True)
+	screen.blit(black_out, (head_x, head_y))
+	pygame.display.update()
+	pygame.time.delay(sleeptime)
+	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
+		pygame.mixer.music.stop()
+	closed = True
+	return closed
+
+def open_curtain(smoke_image_surfaces, fade_image_surfaces):
+	print("open curtains!")
+	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
+		pygame.mixer.music.load('sounds/monks_chanting.mp3')
+		pygame.mixer.music.play(0)
+		pygame.mixer.music.play() # play once
+	print("play music")
+	destination = (head_x, head_y)
+	screen.blit(black_out, (head_x, head_y))
+	pygame.display.update()
+	blit_fade_images(destination, fade_image_surfaces, screen, reverse=False)
+	blit_smoke(destination, smoke_image_surfaces, screen, reverse=False)
+	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
+		pygame.mixer.music.stop()
+	closed = False
+	return closed
+
+# -------------------------------------------------------------------
+# TEXT / FILE UTILITIES
+# -------------------------------------------------------------------
 # draw some text into an area of a surface
 # automatically wraps words
 # returns any text that didn't get blitted
 def drawText(surface, text, color, rect, font, aa=False, bkg=None):
-    #print("Draw text: ",text)
     rect = pygame.Rect(rect)
     y = rect.top
-    #print("rect.top: ",rect.top, ", rect.bottom: ",rect.bottom, " rect.width: ",rect.width)
     lineSpacing = -2
 
     # get the height of the font
@@ -269,8 +378,8 @@ def drawText(surface, text, color, rect, font, aa=False, bkg=None):
         while font.size(text[:i])[0] < rect.width and i < len(text):
             i += 1
 
-        # if we've wrapped the text, then adjust the wrap to the last word      
-        if i < len(text): 
+        # if we've wrapped the text, then adjust the wrap to the last word
+        if i < len(text):
             i = text.rfind(" ", 0, i) + 1
 
         # render the line and blit it to the surface
@@ -287,291 +396,101 @@ def drawText(surface, text, color, rect, font, aa=False, bkg=None):
         text = text[i:]
 
     return text
-	
+
 def openFile(fn):
+	print("File name to open: ", fn)
 	i = 1
-	filename = fn
-	print("File name to open: ",filename)
-	with open(filename) as file:
+	with open(fn) as file:
 		for line in file:
-			# remove carraige return if any
 			text = line.rstrip()
-			#print(i,": ",text)
 			arr = text.split(":::")
-			#print("clean_text: ",arr[0])
-			#print("author: ",arr[1])
-			phil_text_arr.append(arr[0] + " --"+arr[1])
-			i=i+1
-	print("Total number of saying is array: ",len(phil_text_arr))
+			phil_text_arr.append(arr[0] + " --" + arr[1])
+			i = i + 1
+	print("Total number of saying is array: ", len(phil_text_arr))
 
-def apply_sox(filename):
-	# Define input and output file paths
-	print("Start sox on file: ",filename)
-	input_filepath = filename
-	output_filepath = "temp/"+"time_effects.wav"
-	print("Input file: ",input_filepath ,", output file: ",output_filepath)
-	# Create a transformer object
-	tfm = sox.Transformer()
-	print("sox.Transformer made")
-	# Shift the pitch up by 2 semitones (or -2 to shift down)
-	semitones_to_shift = -3
+# -----------------------------------------------------------------
+# GPIO CALLBACKS
+# -----------------------------------------------------------------
+def on_button_pressed():
+	print("Button pressed!")
+	global PIR_start_time, motion
+	#restart motion timer to replay <=1 section
+	PIR_start_time = int(time.time())
+	motion = True
 
-	tfm.pitch(semitones_to_shift)
-	#tfm.flanger()
-	tfm.bass(gain_db=20)
-	#tfm.echo(gain_in = 0.8, gain_out = 0.4, n_echos = 1,delays = [60],decays = [0.4])
-	#tfm.reverb(room_scale=60)
-	#tfm.chorus(n_voices=6)
+def on_motion_detected():
+	global PIRmotion
+	PIRmotion = True
+	print("Motion detected!")
+	led.on()
 
-	# default reverb(reverberance: float = 50, high_freq_damping: float = 50, room_scale: float = 100, stereo_depth: float = 100, pre_delay: float = 0, wet_gain: float = 0, wet_only: bool = False)
+def on_no_motion_detected():
+	global PIRmotion
+	print("Motion stopped.")
+	PIRmotion = False
+	led.off()
 
-	tfm.build(input_filepath, output_filepath)
+# ===================================================================
+# ASSET LOADING
+# ===================================================================
 
-	print(f"Reverbed audio saved to {output_filepath}")
-	return output_filepath
+# Sound assets
+# quotes_arr = []  # UNUSED
+phil_wav_arr = []
+phil_qoute_count = 5 # number of quotes in file
+i = 1
+while i <= phil_qoute_count:
+	file_path_phil = file_path_sounds + "philosophy_quotes/philosophy_" + str(i) + ".wav"
+	phil_wav_arr.append(file_path_phil)
+	i = i + 1
+print("Total philosophy wav file in array: ", len(phil_wav_arr))
 
-def process_wav(src_file):
-	# pydub effects
-	input_file = src_file # mp3
-	output_file = "temp/time_normalized.wav" # wav
+phil_text_arr = []
+silence_1sec = file_path_sounds + "silence_1sec.wav"
+silence_2sec = file_path_sounds + "silence_2sec.wav"
 
-	# convert wav to mp3
-	sound = AudioSegment.from_wav(input_file)
-	sound = effects.normalize(sound)
-	sound.export(output_file, format="wav")
-	return output_file
+# Image assets
+print("Get image files...")
+black_out_shape = file_path_images + "black_out.jpg"
+black_out = pygame.image.load(black_out_shape)
 
-def playTime(talking_mouths):
-	date = datetime.now()
-	# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-	# Pi uses %-I / %-M (Linux removes leading zero). Windows uses %#I / %#M.
-	# hour = date.strftime("%-I")
-	# minute = date.strftime("%-M")
-	# full_datetime = date.strftime("%d/%m/%y at %-H:%M%p")
-	hour = date.strftime("%#I")
-	minute = date.strftime("%#M")
-	# END PATCH
-	am_pm = date.strftime("%p")
-	day = date.strftime("%d")    # Results in '23'
-	month = date.strftime("%B")  # Results in 'October'
-	year = date.strftime("%y")
+# NOTE: mouth0_eyes_closed.jpg is shared between resting (mouth1) and talking blink (mouth3b) - may be intentional for separate state tracking
+# NOTE: mouth0.jpg appears twice in talking group (mouth2, mouth3) - may be intentional
+# NOTE: mouth2 is loaded but never referenced in any logic - may be intentional placeholder
+resting_eyes_closed_filenames = ["mouth0_eyes_closed.jpg"]
+talking_mouth_filenames = [
+	"mouth0.jpg",              # mouth2 - unused in logic
+	"mouth0.jpg",              # mouth3 - talking, vol == 0
+	"mouth0_eyes_closed.jpg",  # mouth3b - talking blink
+	"mouth1.jpg",              # mouth4 - vol 1
+	"mouth2.jpg",              # mouth5 - vol 2
+	"mouth3.jpg",              # mouth6 - vol 3
+	"mouth4.jpg",              # mouth7 - vol 4
+	"mouth5.jpg",              # mouth8 - vol >= 5
+]
+resting_mouth_filenames = ["mouth_closed" + str(i) + ".jpg" for i in range(1, 11)]
+print("Retrieved image files")
 
-	#if zero then skip, else if leading zero (01,02, etc) change '0' to 'oh':
-	if int(minute) == 0:
-		minute = " "
-	elif int(minute) < 10:
-		minute = " oh " + str(minute)
-	speakTime = "Today is " + month + " " + day+ ". " + year + ". The current time is " + hour + " " + minute + " " + am_pm
-	print("speakTime text: ",speakTime)
-	try:
-		filename = "temp/"+"current_time"+".wav"
-		print("file name made: ",filename)
-		wav_file = wave.open(filename, 'w')
-		wav_file.setnchannels(1)
-		wav_file.setframerate(22050)
-		wav_file.setsampwidth(2)
-		print("wav_file opened")
-	except:
-		print("Something went wrong making wave file: ",filename)
-	try:
-		audio = voice.synthesize_wav(speakTime, wav_file)
-		print("audio file synthesized")
-		wav_file.close()
-		print(f"Audio saved to {filename}")
-	except:
-		print("Something went wrong synthesizing: ",speakTime)
-		wav_file.close()
-	# apply effects
-	#play wav file
-	filename = apply_sox(filename)
-	fileToPlay = process_wav(filename)
-	speak_wav(fileToPlay, talking_mouths)
-	
-def speak_wav(toSpeak, talking_mouths):
-	mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
-	filename=toSpeak #wav file
-	
-	# trim to get file number
-	if(filename.count("philosophy") == 1):
-		nameWithNumber = filename.strip(".wav")
-		print("nameWithNumber: ",nameWithNumber)
-		nameNumber_arr = nameWithNumber.split("_")
-		wavNumber = nameNumber_arr[1]
-		print("wavNumber: ",wavNumber)
-		philosophy_text = phil_text_arr[int(wavNumber)-1]
-	else:
-		philosophy_text = ""
-		
-	# Configuration
-	CHUNK = 1536   # Number of frames per buffer
-	#CHUNK = 512   # Number of frames per buffer, higher numer = longer latency - use this one for windows
-	#CHUNK = 1024  # Number of frames per buffer
-	try:
-		print("Try to open: ",filename)
-		wf = wave.open(filename, 'rb')
+mouth1 = load_images(resting_eyes_closed_filenames)[0]
+talking_mouths = load_images(talking_mouth_filenames)
+mouth2, mouth3, mouth3b, mouth4, mouth5, mouth6, mouth7, mouth8 = talking_mouths
+mouth_arr = load_images(resting_mouth_filenames)
 
-		print("Initialize PyAudio...")
-		# Initialize PyAudio
-		p = pyaudio.PyAudio()
-
-		print("Open a streaming play back...")
-		# Open a streaming play back
-		stream = p.open(format=p.get_format_from_width(wf.getsampwidth()),
-						channels=wf.getnchannels(),
-						rate=wf.getframerate(),
-						output=True)
-
-		print(f"Playing '{filename}' and monitoring levels...")
-
-		# Read data in chunks
-		data = wf.readframes(CHUNK)
-		while data:
-			# Play the audio chunk
-			stream.write(data)
-
-			# Process the data to get the audio level
-			# Convert byte data to numpy array
-			audio_data = np.frombuffer(data, dtype=np.int16) # assuming 16-bit WAV
-
-			# Calculate the average amplitude (absolute mean) as the "level"
-			# A higher average indicates a louder sound
-			level = np.mean(np.abs(audio_data))
-
-			# You can also calculate RMS for a more standard loudness measure:
-			# rms = np.sqrt(np.mean(audio_data**2))
-
-			#print("Current Level (Avg Amplitude): ", int(level/1000))
-
-			# Read next chunk
-			data = wf.readframes(CHUNK)
-			
-			sound_vol = int(level/1000)
-			#print("sound_vol: ",sound_vol)
-			
-			randnum = random.randrange(0,20)
-			if randnum == 10:
-				blink = 1
-			else:
-				blink = 0
-
-			if sound_vol == 0:
-				if blink:
-					image = mouth3b
-				else:
-					image = mouth3
-			elif sound_vol == 1:
-				image = mouth4
-			elif sound_vol == 2:
-				image = mouth5
-			elif sound_vol == 3:
-				image = mouth6
-			elif sound_vol == 4:
-				image = mouth7
-			elif sound_vol >= 5:
-				image = mouth8
-			screen.blit(image, (head_x, head_y))
-			drawText(screen,philosophy_text, WHITE,text_box_rect,font)
-			pygame.display.update()
-
-		# Stop and close the stream and PyAudio instance
-		stream.stop_stream()
-		stream.close()
-		
-		image = mouth3
-		screen.blit(image, (head_x, head_y))
-		drawText(screen,philosophy_text, WHITE,text_box_rect,font)
-		pygame.display.update()
-		# wait a little before clearing screen
-		pygame.time.wait(3000)
-		drawText(screen,philosophy_text, BLACK,text_box_rect,font)
-		pygame.display.update()
-		p.terminate()
-		wf.close()
-		print("Finished playback.")
-	except:
-		print("error playing wav file")
-def blit_smoke(destination,smoke_imageset,screen,reverse=True):
-	head_x, head_y = destination
-	sleeptime = 200
-	if reverse:
-		for i in reversed(smoke_imageset):
-			screen.blit(i,(head_x, head_y))
-			pygame.display.update()
-			pygame.time.delay(sleeptime)
-	else:
-		for i in smoke_imageset:
-			screen.blit(i,(head_x,head_y))
-			pygame.display.update()
-			pygame.time.delay(sleeptime)
-
-
-
-def handle_curtain_close(smoke_images, fade_images):
-	if midnightMode:
-		screen.blit(black_out, (head_x, head_y))
-		pygame.display.update()
-	else:
-		return close_curtain(smoke_images, fade_images)
-
-def close_curtain(smoke_image_surfaces,fade_surfaces):
-	print("close curtains!")
-	# pause 
-	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
-		pygame.mixer.music.load('sounds/monks_chanting.mp3')
-		pygame.mixer.music.play(0)
-		pygame.mixer.music.play() # play once
-		print("play music")
-	sleeptime = 200
-	destination = (head_x, head_y)
-	# Draw function call
-	blit_smoke(destination,smoke_image_surfaces,screen)
-
-	# Fade out draw call in reverse
-	blit_fade_images(destination,fade_surfaces,screen,reverse=True)
-	# Show black screen
-	image = black_out
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	# Midnight mode check 
-	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
-		pygame.mixer.music.stop()
-	closed = True
-	return closed
-
-def open_curtain(smoke_image_surfaces,fade_image_surfaces):
-	print("open curtains!")
-	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
-		pygame.mixer.music.load('sounds/monks_chanting.mp3')
-		pygame.mixer.music.play(0)
-		pygame.mixer.music.play() # play once
-	print("play music")
-	destination = (head_x, head_y)
-	# Black screen -> fade in
-	image = black_out
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	# Fade in draw call sequentially
-	blit_fade_images(destination,fade_image_surfaces,screen,reverse=False)
-
-	# Smoke Draw call sequentially
-	blit_smoke(destination,smoke_image_surfaces,screen,reverse=False)
-
-	
-	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
-		pygame.mixer.music.stop()
-	closed = False
-	return closed
-
-# make qoutes text,author array from file, lives in same folder as qoute wav files
+# Load philosophy quotes text
 filename = file_path_sounds + "philosophy_quotes/philosophy.txt"
 openFile(filename)
 
-print("Everything loaded, start main program")	
-#start a timer and set initial state
+# ===================================================================
+# STATE INITIALIZATION
+# ===================================================================
+print("Everything loaded, start main program")
 startTime = int(time.time())
 motion = False
 DetectedMotion = False
+
+# set the position of the head on the screen
+head_x = -50
+head_y = -50
 
 # set the initial image as closed curtain
 image = black_out
@@ -579,21 +498,13 @@ curtain_closed = True
 curtain_open_time = int(time.time())
 curtain_time = 0
 
-# set the position of the head on the screen
-head_x = -50
-head_y = -50
-
-#draw screen
 screen.blit(image, (head_x, head_y))
 pygame.display.update()
-	
+
 date = datetime.now()
-# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-# hour = date.strftime("%-I")
-# minute = date.strftime("%-M")
-hour = date.strftime("%#I")
-minute = date.strftime("%#M")
-# END PATCH
+hour = date.strftime("%-I")
+minute = date.strftime("%-M")
+
 now_hour = int(hour)
 hour_24 = date.strftime("%H")
 now_hour_24 = int(hour_24)
@@ -601,19 +512,17 @@ minute_full = date.strftime("%M")
 old_hour = int(hour)
 old_minute = int(minute)
 
-
-
 pygame.mixer.init()
-
-
-midnightMode=False
+midnightMode = False
 time_text = hour + ":" + minute_full
 time_width, time_height = font.size(time_text)
 
-# for testing prposes, set this to true (normally set using 'on_motion_detected' with PIR motion sensor)
-
+# for testing purposes, set this to true (normally set using 'on_motion_detected' with PIR motion sensor)
 PIRmotion = True
 
+# ===================================================================
+# MAIN LOOP
+# ===================================================================
 try:
 	smoke_images = get_smoke_shapes(19)
 	smoke_images = load_smoke_images(smoke_images)
@@ -621,27 +530,22 @@ try:
 	fade_images = load_fade_images(fade_images)
 	playTime(talking_mouths) # on startup
 	### TEST RENDERS HERE ###
-	# close_curtain(smoke_images)
-	# open_curtain(smoke_images,fade_images)
+	# close_curtain(smoke_images, fade_images)
+	# open_curtain(smoke_images, fade_images)
 	while(True):
-		# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-		# PIR.when_motion = on_motion_detected
-		# PIR.when_no_motion = on_no_motion_detected
-		# button.when_pressed = on_button_pressed
-		# END PATCH
+		PIR.when_motion = on_motion_detected
+		PIR.when_no_motion = on_no_motion_detected
+		button.when_pressed = on_button_pressed
 		date = datetime.now()
-		# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-		# hour = date.strftime("%-I")
-		# minute = date.strftime("%-M")
-		hour = date.strftime("%#I")
-		minute = date.strftime("%#M")
-		# END PATCH
+		hour = date.strftime("%-I")
+		minute = date.strftime("%-M")
+
 		now_hour = int(hour)
 		hour_24 = date.strftime("%H")
 		now_hour_24 = int(hour_24)
 		minute_full = date.strftime("%M")
 		now_minute = int(minute)
-		
+
 		if(now_hour_24 >= 6 and now_hour_24 <= 11):
 			morningMode = True
 		else:
@@ -651,25 +555,25 @@ try:
 			afternoonMode = True
 		else:
 			afternoonMode = False
-			
+
 		if(now_hour_24 >= 19 and now_hour_24 <= 21):
 			nightMode = True
 		else:
 			nightMode = False
-			
+
 		if(now_hour_24 >= 22 or now_hour_24 < 6):
 			midnightMode = True
 		else:
 			midnightMode = False
-		
+
 		if now_hour != old_hour:
 			print("******************new hour********************")
 			if not midnightMode:
-				curtain_closed = open_curtain(smoke_images,fade_images)
+				curtain_closed = open_curtain(smoke_images, fade_images)
 				pygame.time.delay(2000)
 				playTime(talking_mouths)
 				pygame.time.delay(1000)
-				curtain_closed = close_curtain(smoke_images,fade_images)
+				curtain_closed = close_curtain(smoke_images, fade_images)
 			old_hour = now_hour
 
 		nowTime = int(time.time())
@@ -677,31 +581,26 @@ try:
 		# elapsedTime = nowTime - startTime
 		DetectedMotion = PIRmotion
 
-		
 		if not motion:
 			if DetectedMotion:
 				PIR_start_time = int(time.time())
 				motion = True
 				print("DetectedMotion: ", DetectedMotion)
-		
+
 		if motion:
-			PIR_total_time = nowTime-PIR_start_time
-			curtain_time = nowTime-curtain_open_time
-			#print("PIR_total_time: ",PIR_total_time)
+			PIR_total_time = nowTime - PIR_start_time
+			curtain_time = nowTime - curtain_open_time
+
 			if (PIR_total_time <= 1):
-				# say time
 				if(curtain_closed):
-					curtain_closed = open_curtain(smoke_images,fade_images)
+					curtain_closed = open_curtain(smoke_images, fade_images)
 					curtain_open_time = int(time.time())
-					#say time
-					#speak random slappy phrase
 					if not midnightMode:
 						print("PIR_total_time <= 1, curtain_closed, Not midnightMode")
-						randnum = random.randint(0,len(phil_wav_arr)-1)
-						file_path_randSensei = phil_wav_arr[randnum]		
+						randnum = random.randint(0, len(phil_wav_arr)-1)
+						file_path_randSensei = phil_wav_arr[randnum]
 						speak_wav(file_path_randSensei, talking_mouths)
 						speak_wav(silence_1sec, talking_mouths)
-						#current time
 					if now_hour != old_hour:
 						print("******************new hour********************")
 						old_hour = now_hour
@@ -709,7 +608,7 @@ try:
 							playTime(talking_mouths)
 							speak_wav(silence_1sec, talking_mouths)
 				else:
-					print("PIR_total_time <= 1, curtain_closed is False, midnightMode = ",midnightMode)
+					print("PIR_total_time <= 1, curtain_closed is False, midnightMode = ", midnightMode)
 					curtain_open_time = int(time.time())
 					if not midnightMode:
 						if now_hour != old_hour:
@@ -719,82 +618,70 @@ try:
 								print("Not midnightMode")
 								playTime(talking_mouths)
 								speak_wav(silence_1sec, talking_mouths)
-								# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
 								# file_path_weather is never defined in this script - stubbed out to prevent crash
-								# speak_wav(file_path_weather)
-								# END PATCH
+								# speak_wav(file_path_weather, talking_mouths)
 						else:
-							randnum = random.randint(0,len(phil_wav_arr)-1)
-							file_path_randSensei = phil_wav_arr[randnum]		
+							randnum = random.randint(0, len(phil_wav_arr)-1)
+							file_path_randSensei = phil_wav_arr[randnum]
 							speak_wav(file_path_randSensei, talking_mouths)
 							speak_wav(silence_1sec, talking_mouths)
-					
+
 			if(PIR_total_time > 1 and PIR_total_time < 600):
 				if DetectedMotion or curtain_time < 30:
-					#print("DetectedMotion or curtain_time < 30")
 					if(curtain_closed):
-						curtain_closed = open_curtain(smoke_images,fade_images)
+						curtain_closed = open_curtain(smoke_images, fade_images)
 						curtain_open_time = int(time.time())
 
-					mouth_num = random.randint(0,len(mouth_arr)-1)
-					randnum = random.randrange(0,6)
-					if randnum == 5:
-						blink = 1
-					else:
-						blink = 0
-					
+					mouth_num = random.randint(0, len(mouth_arr)-1)
+					blink = random.randrange(0, 6) == 5
+
 					if blink:
 						image = mouth1
-						sleep_int = random.randint(10,40)
-						pygame.time.delay(sleep_int)					
-					else:				
-						mouth_name = mouth_arr[mouth_num]
-						image = mouth_name
-						sleep_int = random.randint(500,1000)
+						sleep_int = random.randint(10, 40)
 						pygame.time.delay(sleep_int)
-					
-					# show time
-					# calculate width of time text to center
-					# pygame.Rect(left, top, width, height)
+					else:
+						image = mouth_arr[mouth_num]
+						sleep_int = random.randint(500, 1000)
+						pygame.time.delay(sleep_int)
+
+					# show time - calculate width to center
+
 					time_width, time_height = font2.size(time_text)
 					time_box_rect = pygame.Rect((WIDTH/2)-(time_width/2), HEIGHT-time_height-50, time_width, time_height)
-					drawText(screen,time_text, BLACK,time_box_rect,font2) #get rid of prev text
+					drawText(screen, time_text, BLACK, time_box_rect, font2) # clear prev text
 					time_text = hour + ":" + minute_full
 					time_width, time_height = font2.size(time_text)
 					time_box_rect = pygame.Rect((WIDTH/2)-(time_width/2), HEIGHT-time_height-50, time_width, time_height)
 					screen.blit(image, (head_x, head_y))
-					drawText(screen,time_text, WHITE,time_box_rect,font2)
+					drawText(screen, time_text, WHITE, time_box_rect, font2)
 					pygame.display.update()
 				else:
-					#print("No DetectedMotion or curtain_time >= 30")
 					if not curtain_closed:
 						curtain_closed = handle_curtain_close(smoke_images, fade_images)
-			
+
 			elif (PIR_total_time >= 600):
-				# no motion for 600
-				motion=False
+				# no motion for 600 seconds
+				motion = False
 				PIR_start_time = int(time.time())
-				
 				if not curtain_closed:
-						curtain_closed = handle_curtain_close(smoke_images, fade_images)
+					curtain_closed = handle_curtain_close(smoke_images, fade_images)
 
 		else:
 			if not curtain_closed:
 				curtain_closed = handle_curtain_close(smoke_images, fade_images)
 			else:
-				image = black_out
-				screen.blit(image, (head_x, head_y))
+				screen.blit(black_out, (head_x, head_y))
 				pygame.display.update()
-		
+
 		if old_minute != now_minute:
 			old_minute = now_minute
-		
+
 		pygame.time.wait(10) #processor rest time :)
 
 except KeyboardInterrupt:  # Ctrl+C pressed
 	print("User involked 'ctr c' interupt stopped program")
-	# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
-	# PIR.close()   # Clean up GPIO pins
-	# button.close()
-	# LED.close()
-	# END PATCH
+
+	PIR.close()   # Clean up GPIO pins
+	button.close()
+	LED.close()
+
