@@ -1,10 +1,16 @@
+# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+# Must be before 'import sox' — sox checks for the binary at import time
+import os
+os.environ["PATH"] += os.pathsep + r"C:\Program Files (x86)\sox-14-4-2"
+# END PATCH
+
 # To supress all the ALSA messages, import souddevice first
 import sounddevice as sd
 import soundfile as sf
 
 # GPIO Raspi 5
-from gpiozero import Device, LED, MotionSensor, Button
-from gpiozero.pins.lgpio import LGPIOFactory
+# from gpiozero import Device, LED, MotionSensor, Button
+#from gpiozero.pins.lgpio import LGPIOFactory
 
 # Importing the pygame module
 import pygame
@@ -15,7 +21,6 @@ import pyaudio
 #imports for real-time volume measure
 import sox
 
-import os
 from os import path
 from pydub import AudioSegment, effects
 
@@ -29,22 +34,29 @@ from piper.voice import PiperVoice
 
 import sys, math
 import random
-
+from typing import Tuple
 # Set lgpio backend for Raspberry Pi 5
-Device.pin_factory = LGPIOFactory()
-led = LED(22)
-button = Button(17,pull_up=False,bounce_time=0.2)
-PIR = MotionSensor(23)
+# Device.pin_factory = LGPIOFactory()
+# led = LED(22)
+# button = Button(17,pull_up=False,bounce_time=0.2)
+# PIR = MotionSensor(23)
 
 # piper command line test:
 #echo "Text you want to speak" | piper --model /home/pi/pygame/lib/python3.11/site-packages/piper/en_US-hfc_male-medium.onnx --output_file output.wav
 
 # piper ttts setup
-voicedir = "/home/pi/pygame/lib/python3.11/site-packages/piper/" #Where onnx model files are stored on pi5
+# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+# Original Pi paths commented out below. To restore, remove the Windows block and uncomment these.
+# voicedir = "/home/pi/pygame/lib/python3.11/site-packages/piper/" #Where onnx model files are stored on pi5
+# model = voicedir+"en_US-hfc_male-medium.onnx"
+# voice = PiperVoice.load(model)
+voicedir = "voice_model/"
+model = voicedir + "en_US-hfc_male-medium.onnx"
+config = voicedir + "voice_config.json"
+# END PATCH
 # load voice model and voice for tts
-model = voicedir+"en_US-hfc_male-medium.onnx"
 print ("voice loading...")
-voice = PiperVoice.load(model)
+voice = PiperVoice.load(model, config_path=config)
 print ("voice loaded")
 
 
@@ -92,9 +104,14 @@ head_y = 0
 # wave file to speak
 # use full path if outside this folder
 
-file_path_prog = "/home/pi/pygame/talking_avatar/"
-file_path_images = "/home/pi/pygame/talking_avatar/images/"
-file_path_sounds = "/home/pi/pygame/talking_avatar/sounds/"
+# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+# file_path_prog = "/home/pi/pygame/talking_avatar/"
+# file_path_images = "/home/pi/pygame/talking_avatar/images/"
+# file_path_sounds = "/home/pi/pygame/talking_avatar/sounds/"
+file_path_prog = ""
+file_path_images = "images/"
+file_path_sounds = "sounds/"
+# END PATCH
 
 #philosophy quotes
 quotes_arr = []
@@ -119,25 +136,19 @@ silence_2sec = file_path_sounds + "silence_2sec.wav"
 print("Get image files...")
 black_out_shape = file_path_images + "black_out.jpg"
 
-smoke_shape1 = file_path_images + "smoke0.jpg"
-smoke_shape2 = file_path_images + "smoke1.jpg"
-smoke_shape3 = file_path_images + "smoke2.jpg"
-smoke_shape4 = file_path_images + "smoke3.jpg"
-smoke_shape5 = file_path_images + "smoke4.jpg"
-smoke_shape6 = file_path_images + "smoke5.jpg"
-smoke_shape7 = file_path_images + "smoke6.jpg"
-smoke_shape8 = file_path_images + "smoke7.jpg"
-smoke_shape9 = file_path_images + "smoke8.jpg"
-smoke_shape10 = file_path_images + "smoke9.jpg"
-smoke_shape11 = file_path_images + "smoke10.jpg"
-smoke_shape12 = file_path_images + "smoke11.jpg"
-smoke_shape13 = file_path_images + "smoke12.jpg"
-smoke_shape14 = file_path_images + "smoke13.jpg"
-smoke_shape15 = file_path_images + "smoke14.jpg"
-smoke_shape16 = file_path_images + "smoke15.jpg"
-smoke_shape17 = file_path_images + "smoke16.jpg"
-smoke_shape18 = file_path_images + "smoke17.jpg"
-smoke_shape19 = file_path_images + "smoke18.jpg"
+def get_smoke_shapes(smoke_shape_count,filepath_images=file_path_images):
+	smoke_images = []
+	for i in range(smoke_shape_count):
+		smoke_shape = filepath_images + "smoke" + str(i) + ".jpg"
+		smoke_images.append(smoke_shape)
+	return smoke_images
+
+def load_smoke_images(smoke_images):
+	loaded_smoke_images = []
+	for i in range(len(smoke_images)):
+		loaded_smoke_images.append(pygame.image.load(smoke_images[i]))
+	return loaded_smoke_images
+
 
 fade_shape1 = file_path_images + "smoke0_0.jpg"
 fade_shape2 = file_path_images + "smoke0_1.jpg"
@@ -170,30 +181,34 @@ mouth_shape18 = file_path_images + "mouth_closed10.jpg"
 print("Retrieved image files")
 
 black_out = pygame.image.load(black_out_shape)
-fade1 = pygame.image.load(fade_shape1)
-fade2 = pygame.image.load(fade_shape2)
-fade3 = pygame.image.load(fade_shape3)
-fade4 = pygame.image.load(fade_shape4)
 
-smoke1 = pygame.image.load(smoke_shape1)
-smoke2 = pygame.image.load(smoke_shape2)
-smoke3 = pygame.image.load(smoke_shape3)
-smoke4 = pygame.image.load(smoke_shape4)
-smoke5 = pygame.image.load(smoke_shape5)
-smoke6 = pygame.image.load(smoke_shape6)
-smoke7 = pygame.image.load(smoke_shape7)
-smoke8 = pygame.image.load(smoke_shape8)
-smoke9 = pygame.image.load(smoke_shape9)
-smoke10 = pygame.image.load(smoke_shape10)
-smoke11 = pygame.image.load(smoke_shape11)
-smoke12 = pygame.image.load(smoke_shape12)
-smoke13 = pygame.image.load(smoke_shape13)
-smoke14 = pygame.image.load(smoke_shape14)
-smoke15 = pygame.image.load(smoke_shape15)
-smoke16 = pygame.image.load(smoke_shape16)
-smoke17 = pygame.image.load(smoke_shape17)
-smoke18 = pygame.image.load(smoke_shape18)
-smoke19 = pygame.image.load(smoke_shape19)
+def get_fade_shapes(fade_shape_count,filepath_images=file_path_images):
+	fade_images = []
+	for i in range(fade_shape_count):
+		fade_shape = filepath_images + "smoke0_" + str(i) + ".jpg"
+		fade_images.append(fade_shape)
+	return fade_images
+def load_fade_images(fade_images):
+	loaded_fade_images = []
+	for i in range(len(fade_images)):
+		loaded_fade_images.append(pygame.image.load(fade_images[i]))
+	return loaded_fade_images
+def blit_fade_images(destination,fade_image_surfaces,screen,reverse=False):
+	head_x,head_y = destination
+	sleeptime = 200
+	if reverse:
+		for i in reversed(fade_image_surfaces):
+			screen.blit(i,(head_x,head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
+	else:
+		for i in fade_image_surfaces:
+			screen.blit(i,(head_x,head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
+
+
+
 
 # resting face, eyes closed
 mouth1 = pygame.image.load(mouth_shape1)
@@ -206,9 +221,9 @@ mouth4 = pygame.image.load(mouth_shape4)
 mouth5 = pygame.image.load(mouth_shape5)
 mouth6 = pygame.image.load(mouth_shape6)
 mouth7 = pygame.image.load(mouth_shape7)
+mouth8 = pygame.image.load(mouth_shape8)
 
 # resting face
-mouth8 = pygame.image.load(mouth_shape8)
 mouth9 = pygame.image.load(mouth_shape9)
 mouth10 = pygame.image.load(mouth_shape10)
 mouth11 = pygame.image.load(mouth_shape11)
@@ -219,6 +234,11 @@ mouth15 = pygame.image.load(mouth_shape15)
 mouth16 = pygame.image.load(mouth_shape16)
 mouth17 = pygame.image.load(mouth_shape17)
 mouth18 = pygame.image.load(mouth_shape18)
+# def build_mouth_arr(mouth_surface_list):
+# 	mouth_arr = []
+# 	for i in range(len(mouth_surface_list)):
+# 		mouth_arr.append(mouth_surface_list[i])
+# 	return mouth_arr
 
 mouth_arr = [mouth9,mouth10,mouth11,mouth12,mouth13,mouth14,mouth15,mouth16,mouth17,mouth18]
 
@@ -339,14 +359,20 @@ def process_wav(src_file):
 
 def playTime():
 	date = datetime.now()
-	hour = date.strftime("%-I")
-	minute = date.strftime("%-M")
+	# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+	# Pi uses %-I / %-M (Linux removes leading zero). Windows uses %#I / %#M.
+	# hour = date.strftime("%-I")
+	# minute = date.strftime("%-M")
+	# full_datetime = date.strftime("%d/%m/%y at %-H:%M%p")
+	hour = date.strftime("%#I")
+	minute = date.strftime("%#M")
+	# END PATCH
 	am_pm = date.strftime("%p")
 	day = date.strftime("%d")    # Results in '23'
 	month = date.strftime("%B")  # Results in 'October'
 	year = date.strftime("%y")
 	whole_date = date.strftime("%d/%m/%y")   # Results in '23/10/17'
-	full_datetime = date.strftime("%d/%m/%y at %-H:%M%p") # Results in 23/10/17 at 09:20AM
+	full_datetime = date.strftime("%d/%m/%y at %#H:%M%p") # Results in 23/10/17 at 09:20AM
 	#if zero then skip, else if leading zero (01,02, etc) change '0' to 'oh':
 	if int(minute) == 0:
 		minute = " "
@@ -481,8 +507,23 @@ def speak_wav(toSpeak):
 		print("Finished playback.")
 	except:
 		print("error playing wav file")
+def blit_smoke(destination,smoke_imageset,screen,reverse=True):
+	head_x, head_y = destination
+	sleeptime = 200
+	if reverse:
+		for i in reversed(smoke_imageset):
+			screen.blit(i,(head_x, head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
+	else:
+		for i in smoke_imageset:
+			screen.blit(i,(head_x,head_y))
+			pygame.display.update()
+			pygame.time.delay(sleeptime)
 
-def close_curtain():
+
+
+def close_curtain(smoke_image_surfaces,fade_surfaces):
 	print("close curtains!")
 	# pause 
 	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
@@ -491,216 +532,41 @@ def close_curtain():
 		pygame.mixer.music.play() # play once
 		print("play music")
 	sleeptime = 200
-	
-	image = smoke19
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke18
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke17
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke16
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke15
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke14
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke13
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke12
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke11
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke10
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke9
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke8
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke7
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke6
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke5
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke4
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke3
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke2
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke1
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
+	destination = (head_x, head_y)
+	# Draw function call
+	blit_smoke(destination,smoke_image_surfaces,screen)
 
-	image = fade4
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade3
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade2
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade1
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
+	# Fade out draw call in reverse
+	blit_fade_images(destination,fade_surfaces,screen,reverse=True)
+	# Show black screen
 	image = black_out
 	screen.blit(image, (head_x, head_y))
 	pygame.display.update()
 	pygame.time.delay(sleeptime)
-	
+	# Midnight mode check 
 	if not midnightMode and (PIR_total_time <= 5 or PIR_total_time > 600):
 		pygame.mixer.music.stop()
 	closed = True
 	return closed
 
-def open_curtain():
+def open_curtain(smoke_image_surfaces,fade_image_surfaces):
 	print("open curtains!")
-	sleeptime = 200
-	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):	
+	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
 		pygame.mixer.music.load('sounds/monks_chanting.mp3')
 		pygame.mixer.music.play(0)
 		pygame.mixer.music.play() # play once
 	print("play music")
-	
+	destination = (head_x, head_y)
+	# Black screen -> fade in
 	image = black_out
 	screen.blit(image, (head_x, head_y))
 	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade1
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade2
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade3
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = fade4
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	
-	image = smoke1
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke2
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke3
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke4
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke5
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke6
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke7
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke8
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke9
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke10
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke11
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke12
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke13
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke14
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke15
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke16
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke17
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke18
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
-	image = smoke19
-	screen.blit(image, (head_x, head_y))
-	pygame.display.update()
-	pygame.time.delay(sleeptime)
+	# Fade in draw call sequentially
+	blit_fade_images(destination,fade_image_surfaces,screen,reverse=False)
+
+	# Smoke Draw call sequentially
+	blit_smoke(destination,smoke_image_surfaces,screen,reverse=False)
+
 	
 	if not midnightMode and (PIR_total_time <= 1 or PIR_total_time > 600):
 		pygame.mixer.music.stop()
@@ -732,11 +598,15 @@ screen.blit(image, (head_x, head_y))
 pygame.display.update()
 	
 date = datetime.now()
-hour = date.strftime("%-I")
+# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+# hour = date.strftime("%-I")
+# minute = date.strftime("%-M")
+hour = date.strftime("%#I")
+minute = date.strftime("%#M")
+# END PATCH
 now_hour = int(hour)
 hour_24 = date.strftime("%H")
 now_hour_24 = int(hour_24)
-minute = date.strftime("%-M")
 minute_full = date.strftime("%M")
 old_hour = int(hour)
 old_minute = int(minute)
@@ -760,16 +630,29 @@ playTime() # on startup
 PIRmotion = True
 
 try:
+	smoke_images = get_smoke_shapes(19)
+	smoke_images = load_smoke_images(smoke_images)
+	fade_images = get_fade_shapes(4)
+	fade_images = load_fade_images(fade_images)
+	### TEST RENDERS HERE ###
+	# close_curtain(smoke_images)
+	open_curtain(smoke_images,fade_images)
 	while(True):
-		PIR.when_motion = on_motion_detected
-		PIR.when_no_motion = on_no_motion_detected
-		button.when_pressed = on_button_pressed
+		# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+		# PIR.when_motion = on_motion_detected
+		# PIR.when_no_motion = on_no_motion_detected
+		# button.when_pressed = on_button_pressed
+		# END PATCH
 		date = datetime.now()
-		hour = date.strftime("%-I")
+		# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+		# hour = date.strftime("%-I")
+		# minute = date.strftime("%-M")
+		hour = date.strftime("%#I")
+		minute = date.strftime("%#M")
+		# END PATCH
 		now_hour = int(hour)
 		hour_24 = date.strftime("%H")
 		now_hour_24 = int(hour_24)
-		minute = date.strftime("%-M")
 		minute_full = date.strftime("%M")
 		now_minute = int(minute)
 		
@@ -796,11 +679,11 @@ try:
 		if now_hour != old_hour:
 			print("******************new hour********************")
 			if not midnightMode:
-				curtain_closed = open_curtain()
+				curtain_closed = open_curtain(smoke_images,fade_images)
 				pygame.time.delay(2000)
 				playTime()
 				pygame.time.delay(1000)
-				curtain_closed = close_curtain()
+				curtain_closed = close_curtain(smoke_images,fade_images)
 			old_hour = now_hour
 
 		nowTime = int(time.time())
@@ -821,7 +704,7 @@ try:
 			if (PIR_total_time <= 1):
 				# say time
 				if(curtain_closed):
-					curtain_closed = open_curtain()
+					curtain_closed = open_curtain(smoke_images,fade_images)
 					curtain_open_time = int(time.time())
 					#say time
 					#speak random slappy phrase
@@ -849,7 +732,10 @@ try:
 								print("Not midnightMode")
 								playTime()
 								speak_wav(silence_1sec)
-								speak_wav(file_path_weather)
+								# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+								# file_path_weather is never defined in this script - stubbed out to prevent crash
+								# speak_wav(file_path_weather)
+								# END PATCH
 						else:
 							randnum = random.randint(0,len(phil_wav_arr)-1)
 							file_path_randSensei = phil_wav_arr[randnum]		
@@ -860,7 +746,7 @@ try:
 				if DetectedMotion or curtain_time < 30:
 					#print("DetectedMotion or curtain_time < 30")
 					if(curtain_closed):
-						curtain_closed = open_curtain()
+						curtain_closed = open_curtain(smoke_images,fade_images)
 						curtain_open_time = int(time.time())
 
 					mouth_num = random.randint(0,len(mouth_arr)-1)
@@ -902,7 +788,7 @@ try:
 							pygame.display.update()
 						else:
 							print("Not midnightMode")
-							curtain_closed = close_curtain()
+							curtain_closed = close_curtain(smoke_images,fade_images)
 			
 			elif (PIR_total_time >= 600):
 				# no motion for 600
@@ -917,7 +803,7 @@ try:
 							pygame.display.update()
 						else:
 							print("PIR_total_time >= 60, Not midnightMode")
-							curtain_closed = close_curtain()
+							curtain_closed = close_curtain(smoke_images,fade_images)
 							
 		else:
 			if not curtain_closed:
@@ -928,7 +814,7 @@ try:
 					pygame.display.update()
 				else:
 					print("PIR_total_time >= 60, Not midnightMode")
-					curtain_closed = close_curtain()
+					curtain_closed = close_curtain(smoke_images,fade_images)
 			else:
 				image = black_out
 				screen.blit(image, (head_x, head_y))
@@ -941,7 +827,8 @@ try:
 
 except KeyboardInterrupt:  # Ctrl+C pressed
 	print("User involked 'ctr c' interupt stopped program")
-	PIR.close()   # Clean up GPIO pins
-	button.close()
-
-	LED.close()
+	# WINDOWS COMPATIBILITY PATCH - REMOVE WHEN REFACTOR COMPLETE
+	# PIR.close()   # Clean up GPIO pins
+	# button.close()
+	# LED.close()
+	# END PATCH
