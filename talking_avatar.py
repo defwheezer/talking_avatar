@@ -50,6 +50,19 @@ from typing import Tuple
 # voicedir = "/home/pi/pygame/lib/python3.11/site-packages/piper/" #Where onnx model files are stored on pi5
 # model = voicedir+"en_US-hfc_male-medium.onnx"
 # voice = PiperVoice.load(model)
+
+#---------------UNUSED VARIABLES---------------------------------------------------------------
+# PIR_current_time = int(time.time())
+# font_size = 40
+# text_surface = font.render(philosophy_text, True, WHITE)
+# text_rect = text_surface.get_rect()
+# whole_date = date.strftime("%d/%m/%y")   # Results in '23/10/17'
+# full_datetime = date.strftime("%d/%m/%y at %#H:%M%p") # Results in 23/10/17 at 09:20AM
+# intOldHour = 25 #make diff from any first reading
+# intOldMin = 61 #make diff from any first reading
+# intOldSec = 61 #make diff from any first reading
+#---------------------------------------------------------------------------------------------
+
 voicedir = "voice_model/"
 model = voicedir + "en_US-hfc_male-medium.onnx"
 config = voicedir + "voice_config.json"
@@ -61,7 +74,8 @@ print ("voice loaded")
 
 
 PIRmotion = False
-PIR_current_time = int(time.time())
+
+
 PIR_start_time = int(time.time())
 PIR_total_time=0
 #print("PIR_current_time: ",PIR_current_time, ", PIR_start_time: ",PIR_start_time)
@@ -77,12 +91,14 @@ philosophy_text = "this is test philosophy_text text!"
 # Initiate pygame
 pygame.init()
 pygame.font.init() # Initialize the font module
-font_size = 40
+#
+
 font = pygame.font.SysFont('Arial', 30, italic=True)
 font2 = pygame.font.SysFont('Arial', 60, bold=True)
 text_box_rect = pygame.Rect(50, 860, 700, 200)
-text_surface = font.render(philosophy_text, True, WHITE)
-text_rect = text_surface.get_rect()
+
+
+
 
 # Create a display surface object
 screen = pygame.display.set_mode((WIDTH, HEIGHT),pygame.FULLSCREEN)
@@ -339,8 +355,7 @@ def playTime(talking_mouths):
 	day = date.strftime("%d")    # Results in '23'
 	month = date.strftime("%B")  # Results in 'October'
 	year = date.strftime("%y")
-	whole_date = date.strftime("%d/%m/%y")   # Results in '23/10/17'
-	full_datetime = date.strftime("%d/%m/%y at %#H:%M%p") # Results in 23/10/17 at 09:20AM
+
 	#if zero then skip, else if leading zero (01,02, etc) change '0' to 'oh':
 	if int(minute) == 0:
 		minute = " "
@@ -491,6 +506,13 @@ def blit_smoke(destination,smoke_imageset,screen,reverse=True):
 
 
 
+def handle_curtain_close(smoke_images, fade_images):
+	if midnightMode:
+		screen.blit(black_out, (head_x, head_y))
+		pygame.display.update()
+	else:
+		return close_curtain(smoke_images, fade_images)
+
 def close_curtain(smoke_image_surfaces,fade_surfaces):
 	print("close curtains!")
 	# pause 
@@ -579,15 +601,11 @@ minute_full = date.strftime("%M")
 old_hour = int(hour)
 old_minute = int(minute)
 
-intOldHour = 25 #make diff from any first reading
-intOldMin = 61 #make diff from any first reading
-intOldSec = 61 #make diff from any first reading
+
 
 pygame.mixer.init()
 
-morningMode=False
-afternoonMode=False
-nightMode=False
+
 midnightMode=False
 time_text = hour + ":" + minute_full
 time_width, time_height = font.size(time_text)
@@ -655,7 +673,8 @@ try:
 			old_hour = now_hour
 
 		nowTime = int(time.time())
-		elapsedTime = nowTime - startTime
+		#UNUSED
+		# elapsedTime = nowTime - startTime
 		DetectedMotion = PIRmotion
 
 		
@@ -749,14 +768,7 @@ try:
 				else:
 					#print("No DetectedMotion or curtain_time >= 30")
 					if not curtain_closed:
-						if midnightMode:
-							print("midnightMode, black_out")
-							image = black_out
-							screen.blit(image, (head_x, head_y))
-							pygame.display.update()
-						else:
-							print("Not midnightMode")
-							curtain_closed = close_curtain(smoke_images,fade_images)
+						curtain_closed = handle_curtain_close(smoke_images, fade_images)
 			
 			elif (PIR_total_time >= 600):
 				# no motion for 600
@@ -764,25 +776,11 @@ try:
 				PIR_start_time = int(time.time())
 				
 				if not curtain_closed:
-						if midnightMode:
-							#print("PIR_total_time >= 60, midnightMode, black_out")
-							image = black_out
-							screen.blit(image, (head_x, head_y))
-							pygame.display.update()
-						else:
-							print("PIR_total_time >= 60, Not midnightMode")
-							curtain_closed = close_curtain(smoke_images,fade_images)
-							
+						curtain_closed = handle_curtain_close(smoke_images, fade_images)
+
 		else:
 			if not curtain_closed:
-				if midnightMode:
-					#print("PIR_total_time >= 60, midnightMode, black_out")
-					image = black_out
-					screen.blit(image, (head_x, head_y))
-					pygame.display.update()
-				else:
-					print("PIR_total_time >= 60, Not midnightMode")
-					curtain_closed = close_curtain(smoke_images,fade_images)
+				curtain_closed = handle_curtain_close(smoke_images, fade_images)
 			else:
 				image = black_out
 				screen.blit(image, (head_x, head_y))
